@@ -2,8 +2,8 @@ name: Keep Supabase Alive
 
 on:
   schedule:
-    # Ejecuta cada 4 días a las 12:00 UTC para evitar la pausa tras 7 días de inactividad
-    - cron: '0 12 */4 * *'
+    # Ejecuta todos los lunes y jueves a las 12:00 UTC (máximo 4 días entre ejecuciones)
+    - cron: '0 12 * * 1,4'
   workflow_dispatch:
 
 jobs:
@@ -35,14 +35,18 @@ jobs:
             exit 1
           fi
 
-          AUTH_ARGS=(-H "apikey: ${API_KEY}")
+          AUTH_ARGS=(
+            -H "Content-Type: application/json"
+            -H "apikey: ${API_KEY}"
+          )
           if [[ "$API_KEY" == eyJ* ]]; then
             AUTH_ARGS+=(-H "Authorization: Bearer ${API_KEY}")
           fi
 
-          HTTP_CODE=$(curl -sS -o /tmp/supabase_resp.txt -w "%{http_code}" \
-            "${BASE_URL}/rest/v1/solicitudes?select=id&limit=1" \
-            "${AUTH_ARGS[@]}")
+          HTTP_CODE=$(curl -sS -X POST -o /tmp/supabase_resp.txt -w "%{http_code}" \
+            "${BASE_URL}/rest/v1/rpc/keep_alive" \
+            "${AUTH_ARGS[@]}" \
+            -d '{}')
 
           if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
             echo "Error al consultar Supabase (HTTP $HTTP_CODE):"
@@ -51,4 +55,5 @@ jobs:
             exit 1
           fi
 
+          echo "Respuesta: $(cat /tmp/supabase_resp.txt)"
           echo "Ping exitoso a Supabase (HTTP $HTTP_CODE)."
